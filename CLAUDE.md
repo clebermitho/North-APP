@@ -57,3 +57,24 @@ Prioridade máxima: **constância**. Registrar tem que ser rápido (poucos toque
 - Prefira edições cirúrgicas a reescrever arquivos inteiros
 - Sou autodidata (JS, HTML/CSS, Python; React/TS/Supabase em nível de colaboração):
   explique decisões técnicas não óbvias de forma direta
+
+## Estado atual
+- **Fase 1 implementada** (ver README): Hoje, Treino (fila, sessão, progressão, timer,
+  editor de programa, biblioteca de exercícios), Dieta (alimentos, refeições salvas,
+  registro), Água, Peso (gráfico + regra de ajuste de kcal), Ajustes.
+- Schema já preparado para a Fase 2: `foods.price_brl` / `foods.package_g` e o cálculo
+  de custo em `src/lib/logic/nutrition.ts` (`foodCost`).
+
+## Arquitetura e convenções
+- Regras de negócio puras em `src/lib/logic/*` com testes em vitest (`npm test`).
+  Toda regra nova (ex.: duração do estoque) entra aqui primeiro, com teste.
+- Dados via hooks em `src/hooks/*` (TanStack Query). Chaves: `['profile']`, `['templates']`,
+  `['session', id]`, `['foodLogs', date]`, `['water', date]`, `['weights']`…
+- Banco: migrations em `supabase/migrations/` (nunca editar uma migration já aplicada;
+  criar outra). Toda tabela tem `user_id default auth.uid()` + policy "own rows".
+  Funções `security definer` ficam no schema `private` (não exposto pela API).
+- Datas de calendário sempre como `YYYY-MM-DD` no fuso local (`src/lib/dates.ts`),
+  nunca `toISOString().slice(0,10)`.
+- Registros de comida guardam uma "foto" dos macros (`food_logs`), para o histórico não
+  mudar quando um alimento é editado.
+- UI: tokens de cor em `src/styles.css`; componentes base em `src/components/ui.tsx`.
