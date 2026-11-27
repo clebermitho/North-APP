@@ -5,15 +5,28 @@ export interface WeighIn {
   weight_kg: number
 }
 
+/** Direção desejada do peso, derivada do objetivo. */
+export type WeightDirection = 'ganho' | 'perda' | 'manter'
+
+export function directionFor(goal: string | null | undefined): WeightDirection {
+  if (goal === 'emagrecer') return 'perda'
+  if (goal === 'saude' || goal === 'recomposicao') return 'manter'
+  return 'ganho'
+}
+
 export type WeightRuleStatus =
   | { kind: 'no_data' }
   | { kind: 'waiting'; daysLeft: number; baseline: WeighIn }
   | { kind: 'on_track'; gainKg: number; from: WeighIn; to: WeighIn }
-  | { kind: 'suggest_increase'; gainKg: number; from: WeighIn; to: WeighIn; suggestedKcal: number }
+  | { kind: 'suggest_change'; gainKg: number; from: WeighIn; to: WeighIn; suggestedKcal: number; delta: number; reason: string }
 
 export const MIN_GAIN_KG = 0.25
+export const MIN_LOSS_KG = 0.4
+export const MAX_LOSS_KG = 2
+export const MAINTAIN_BAND_KG = 1
 export const WINDOW_DAYS = 14
 export const KCAL_STEP = 200
+export const KCAL_STEP_CUT = 150
 /** Tolerância para pesagens feitas 1–3 dias antes do ajuste ainda servirem de base. */
 const BASELINE_TOLERANCE_DAYS = 3
 
@@ -26,6 +39,8 @@ export function weightRule(
   entries: WeighIn[],
   kcalTarget: number,
   kcalUpdatedAt: string,
+  direction: WeightDirection = 'ganho',
+  kcalFloor = 1200,
 ): WeightRuleStatus {
   if (entries.length === 0) return { kind: 'no_data' }
 
@@ -50,8 +65,23 @@ export function weightRule(
   }
 
   const gainKg = round2(latest.weight_kg - from.weight_kg)
-  if (gainKg >= MIN_GAIN_KG) return { kind: 'on_track', gainKg, from, to: latest }
-  return { kind: 'suggest_increase', gainKg, from, to: latest, suggestedKcal: kcalTarget + KCAL_STEP }
+  const ok = { kind: 'on_track' as const, gainKg, from, to: latest }
+  const change = (delta: number, reason: string): WeightRuleStatus => ({
+    kind: 'suggest_change', gainKg, from, to: latest, delta, reason,
+    suggestedKcal: Math.max(kcalFloor, kcalTarget + delta),
+  })
+
+  if (direction === 'ganho') {
+    return gainKg >= MIN_GAIN_KG ? ok : change(KCAL_STEP, `o peso não subiu ${MIN_GAIN_KG.toString().replace('.', ',')} kg em 2 semanas`)
+  }
+  if (direction === 'perda') {
+    if (gainKg > -MIN_LOSS_KG) return change(-KCAL_STEP_CUT, `o peso não caiu ${MIN_LOSS_KG.toString().replace('.', ',')} kg em 2 semanas`)
+    if (gainKg < -MAX_LOSS_KG) return change(KCAL_STEP_CUT, 'você está perdendo peso rápido demais (risco de perder músculo)')
+    return ok
+  }
+  if (gainKg > MAINTAIN_BAND_KG) return change(-KCAL_STEP_CUT, 'o peso subiu mais de 1 kg em 2 semanas')
+  if (gainKg < -MAINTAIN_BAND_KG) return change(KCAL_STEP_CUT, 'o peso caiu mais de 1 kg em 2 semanas')
+  return ok
 }
 
 function round2(n: number): number {

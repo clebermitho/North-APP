@@ -7,9 +7,15 @@ import { queryClient } from './lib/queryClient'
 import { AuthProvider } from './auth/AuthProvider'
 import { ToastProvider } from './components/Toast'
 import { App } from './App'
+import '@fontsource-variable/outfit'
 import './styles.css'
+import { applyTheme, watchSystemTheme } from './lib/theme'
+import { captureInstallPrompt } from './lib/install'
 
 registerSW({ immediate: true })
+applyTheme()
+watchSystemTheme()
+captureInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

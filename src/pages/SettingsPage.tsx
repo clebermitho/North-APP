@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Download, LogOut, RotateCcw } from 'lucide-react'
+import { ClipboardList, LogOut, Monitor, Moon, RotateCcw, Sun, Trash2 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { getThemePref, setThemePref, type ThemePref } from '../lib/theme'
 import { useProfile, useUpdateProfile } from '../hooks/useProfile'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
@@ -18,6 +20,18 @@ export function SettingsPage() {
   const toast = useToast()
   const [form, setForm] = useState<Form | null>(null)
   const [confirmRestart, setConfirmRestart] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [theme, setTheme] = useState<ThemePref>(getThemePref)
+  const navigate = useNavigate()
+
+  const deleteAccount = async () => {
+    setDeleting(true)
+    const { error } = await supabase.rpc('delete_my_account')
+    if (error) { setDeleting(false); toast(error.message, { error: true }); return }
+    await supabase.auth.signOut({ scope: 'local' })
+    navigate('/', { replace: true })
+  }
 
   useEffect(() => {
     if (profile) setForm({
@@ -83,15 +97,37 @@ export function SettingsPage() {
           {dirty ? 'Salvar ajustes' : 'Tudo salvo'}
         </button>
 
-        <p className="section-title">App</p>
-        <div className="card stack">
-          <div className="callout">
-            <Download />
-            <span className="small">
-              <b>Instalar no celular:</b> no Chrome (Android), menu ⋮ → “Instalar app”. No iPhone (Safari), Compartilhar → “Adicionar à Tela de Início”.
-            </span>
+        <p className="section-title">Aparência</p>
+        <div className="card stack-sm">
+          <div className="grid-3">
+            {([['auto', 'Automático', Monitor], ['dark', 'Escuro', Moon], ['light', 'Claro', Sun]] as const).map(([value, label, Icon]) => (
+              <button
+                key={value}
+                className={`btn ${theme === value ? 'btn-soft' : ''}`}
+                style={{ flexDirection: 'column', minHeight: 64, gap: 4, fontSize: 13 }}
+                onClick={() => { setTheme(value); setThemePref(value) }}
+                aria-pressed={theme === value}
+              >
+                <Icon size={18} />{label}
+              </button>
+            ))}
           </div>
+          <p className="faint tiny">Automático segue o tema do seu celular.</p>
+        </div>
+
+        <p className="section-title">Plano</p>
+        <div className="card stack-sm">
+          <Link to="/avaliacao" className="btn btn-block"><ClipboardList /> Refazer avaliação</Link>
+          <p className="faint tiny">Gera um plano novo com base nas suas respostas. Seu histórico continua salvo.</p>
+        </div>
+
+        <p className="section-title">Conta</p>
+        <div className="card stack-sm">
           <button className="btn btn-block" onClick={() => supabase.auth.signOut()}><LogOut /> Sair</button>
+          <button className="btn btn-ghost btn-block" style={{ color: 'var(--danger)' }} onClick={() => setConfirmDelete(true)} disabled={deleting}>
+            <Trash2 /> Excluir minha conta
+          </button>
+          <Link to="/privacidade" className="faint tiny center">Termos e privacidade</Link>
         </div>
         <p className="faint tiny center">North · v{__APP_VERSION__}</p>
       </div>
@@ -103,6 +139,16 @@ export function SettingsPage() {
         message="A contagem volta para o início: o próximo treino que você começar será o dia 1, com as semanas de adaptação. Seu histórico de treinos continua salvo."
         confirmLabel="Recomeçar"
         onConfirm={() => update.mutate({ program_start_date: null }, { onSuccess: () => toast('Programa zerado. Começa no próximo treino.') })}
+      />
+
+      <ConfirmSheet
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title="Excluir conta?"
+        message="Isso apaga de forma definitiva sua conta e todos os dados: avaliações, treinos, refeições e pesagens. Não dá para desfazer."
+        confirmLabel="Excluir tudo"
+        danger
+        onConfirm={deleteAccount}
       />
     </div>
   )

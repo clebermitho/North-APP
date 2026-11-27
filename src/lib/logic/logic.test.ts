@@ -84,7 +84,7 @@ describe('regra do peso', () => {
       [{ measured_on: '2026-11-02', weight_kg: 68 }, { measured_on: '2026-11-09', weight_kg: 68.1 }, { measured_on: '2026-11-16', weight_kg: 68.2 }],
       3200, adjusted,
     )
-    expect(r).toMatchObject({ kind: 'suggest_increase', gainKg: 0.2, suggestedKcal: 3400 })
+    expect(r).toMatchObject({ kind: 'suggest_change', gainKg: 0.2, suggestedKcal: 3400, delta: 200 })
   })
   it('ok se subiu ≥ 0,25 kg', () => {
     const r = weightRule([{ measured_on: '2026-11-02', weight_kg: 68 }, { measured_on: '2026-11-16', weight_kg: 68.3 }], 3200, adjusted)
@@ -99,7 +99,28 @@ describe('regra do peso', () => {
   })
   it('aceita pesagem 1 dia fora do intervalo (13 dias)', () => {
     const r = weightRule([{ measured_on: '2026-11-02', weight_kg: 68 }, { measured_on: '2026-11-15', weight_kg: 68 }], 3200, adjusted)
-    expect(r.kind).toBe('suggest_increase')
+    expect(r.kind).toBe('suggest_change')
+  })
+})
+
+describe('regra do peso por objetivo', () => {
+  const adjusted = '2026-11-01T12:00:00Z'
+  const two = (a: number, b: number) => [{ measured_on: '2026-11-02', weight_kg: a }, { measured_on: '2026-11-16', weight_kg: b }]
+  it('emagrecer: se não caiu 0,4 kg, sugere −150 kcal', () => {
+    expect(weightRule(two(90, 89.8), 2200, adjusted, 'perda')).toMatchObject({ kind: 'suggest_change', delta: -150, suggestedKcal: 2050 })
+  })
+  it('emagrecer: caindo rápido demais sugere +150 kcal', () => {
+    expect(weightRule(two(90, 87.5), 2200, adjusted, 'perda')).toMatchObject({ kind: 'suggest_change', delta: 150 })
+  })
+  it('emagrecer: ritmo bom fica como está', () => {
+    expect(weightRule(two(90, 89.2), 2200, adjusted, 'perda').kind).toBe('on_track')
+  })
+  it('respeita o piso de calorias', () => {
+    expect(weightRule(two(60, 60), 1300, adjusted, 'perda', 1200)).toMatchObject({ suggestedKcal: 1200 })
+  })
+  it('manter: só mexe se sair da faixa de ±1 kg', () => {
+    expect(weightRule(two(70, 70.6), 2400, adjusted, 'manter').kind).toBe('on_track')
+    expect(weightRule(two(70, 71.3), 2400, adjusted, 'manter')).toMatchObject({ delta: -150 })
   })
 })
 

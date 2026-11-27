@@ -4,6 +4,17 @@ App pessoal (PWA) para manter a constância: treino em fila, dieta com registro 
 
 **Stack:** React 19 + TypeScript + Vite · Supabase (Postgres, Auth, RLS) · TanStack Query · PWA (vite-plugin-pwa) · Vercel
 
+## Para novos usuários
+
+- **Landing page** com a proposta do app.
+- **Avaliação em conversa** (estilo WhatsApp, sem precisar de conta): objetivo, dados corporais, rotina, experiência,
+  dias e tempo disponíveis, local de treino, prioridades, triagem de saúde PAR-Q+, dores/lesões, sono e alimentação.
+  As perguntas se adaptam às respostas.
+- **Plano gerado na hora**: divisão de treino por frequência, exercícios filtrados por local e dores, séries/reps por
+  objetivo e experiência, calorias (Mifflin-St Jeor), proteína, água e refeições, com alertas de saúde quando preciso.
+- **Cadastro no final**, com consentimento específico para dados de saúde (LGPD), já vinculado ao plano.
+- Refazer avaliação, esqueci minha senha e excluir conta em Ajustes.
+
 ## Funcionalidades (Fase 1)
 
 - **Hoje**: próximo treino da fila, kcal/proteína vs. meta, próxima refeição, refeições salvas com 1 toque (com "Desfazer"), água, lembrete de pesagem e sugestão de ajuste de kcal.

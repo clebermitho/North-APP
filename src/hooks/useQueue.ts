@@ -54,6 +54,7 @@ export function useBeginWorkout() {
 }
 
 export function estimateMinutes(t: TemplateWithExercises): number {
-  const seconds = t.template_exercises.reduce((acc, te) => acc + te.target_sets * (te.rest_seconds + 45), 0)
+  // séries × (descanso + ~45 s de execução) + ~10 min de aquecimento
+  const seconds = t.template_exercises.reduce((acc, te) => acc + te.target_sets * (te.rest_seconds + 45), 0) + 600
   return Math.round(seconds / 60 / 5) * 5
 }

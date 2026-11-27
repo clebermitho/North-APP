@@ -1,10 +1,10 @@
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthProvider'
 import { isConfigured } from './lib/supabase'
 import { AppShell } from './components/AppShell'
 import { Loading } from './components/ui'
-import { LoginPage } from './auth/LoginPage'
+import { LoginPage, NewPasswordPage } from './auth/LoginPage'
 import { TodayPage } from './pages/TodayPage'
 const WorkoutPage = lazy(() => import('./pages/workout/WorkoutPage').then((m) => ({ default: m.WorkoutPage })))
 const SessionPage = lazy(() => import('./pages/workout/SessionPage').then((m) => ({ default: m.SessionPage })))
@@ -18,16 +18,36 @@ const FoodsPage = lazy(() => import('./pages/diet/FoodsPage').then((m) => ({ def
 const MealsPage = lazy(() => import('./pages/diet/MealsPage').then((m) => ({ default: m.MealsPage })))
 const WeightPage = lazy(() => import('./pages/WeightPage').then((m) => ({ default: m.WeightPage })))
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const LandingPage = lazy(() => import('./pages/public/LandingPage').then((m) => ({ default: m.LandingPage })))
+const AssessmentPage = lazy(() => import('./pages/public/AssessmentPage').then((m) => ({ default: m.AssessmentPage })))
+const PrivacyPage = lazy(() => import('./pages/public/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
 
 export function App() {
-  const { session, loading } = useAuth()
+  const { session, loading, recovering } = useAuth()
 
   if (!isConfigured) return <NotConfigured />
   if (loading) return <Loading />
-  if (!session) return <LoginPage />
+  if (recovering) return <NewPasswordPage />
+
+  if (!session) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          <Route index element={<LandingPage />} />
+          <Route path="avaliacao" element={<AssessmentPage />} />
+          <Route path="entrar" element={<LoginPage />} />
+          <Route path="privacidade" element={<PrivacyPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    )
+  }
 
   return (
     <Routes>
+      <Route path="avaliacao" element={<Suspense fallback={<Loading />}><AssessmentPage /></Suspense>} />
+      <Route path="privacidade" element={<Suspense fallback={<Loading />}><PrivacyPage /></Suspense>} />
+      <Route path="entrar" element={<Navigate to="/" replace />} />
       <Route element={<AppShell />}>
         <Route index element={<TodayPage />} />
         <Route path="treino" element={<WorkoutPage />} />

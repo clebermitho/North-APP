@@ -58,6 +58,16 @@ Prioridade máxima: **constância**. Registrar tem que ser rápido (poucos toque
 - Sou autodidata (JS, HTML/CSS, Python; React/TS/Supabase em nível de colaboração):
   explique decisões técnicas não óbvias de forma direta
 
+## Produto (multiusuário)
+- Landing pública (`/`) → avaliação em formato de conversa (`/avaliacao`, sem conta) →
+  plano gerado no cliente (`src/lib/assessment/plan.ts`) → cadastro com o plano no
+  `user_metadata`; o gatilho `private.handle_new_user` aplica o plano e limpa o metadata.
+- Quem já tem conta refaz em Ajustes → `rpc('apply_my_plan')`. Exclusão: `rpc('delete_my_account')`.
+- Calibração: `plan.test.ts` garante que o perfil do Cleber gera ~3.200 kcal, ~140 g de
+  proteína, Sup/Inf 4x, 2–3 séries de 6–10 reps e 2 semanas de adaptação.
+- Regra do peso depende do objetivo (`directionFor`): ganho (+200 kcal), perda (−150), manter (±150).
+- Tema Névoa (lavanda), escuro/claro/automático em Ajustes (`src/lib/theme.ts`).
+
 ## Estado atual
 - **Fase 1 implementada** (ver README): Hoje, Treino (fila, sessão, progressão, timer,
   editor de programa, biblioteca de exercícios), Dieta (alimentos, refeições salvas,

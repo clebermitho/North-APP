@@ -5,12 +5,13 @@ import { estimateMinutes, useBeginWorkout, useQueue } from '../hooks/useQueue'
 import { mealTotals, useAddWater, useDeleteLogs, useDeleteWater, useFoodLogs, useLogSavedMeal, useSavedMeals, useWater } from '../hooks/useDiet'
 import { useWeights } from '../hooks/useWeight'
 import { ProgressBar, Ring, Skeleton } from '../components/ui'
+import { InstallBanner } from '../components/InstallBanner'
 import { useToast } from '../components/Toast'
 import { daysBetween, formatLongDate, formatTime, greeting, relativeDays, toISODate, todayISO } from '../lib/dates'
 import { fmt0, fmt1 } from '../lib/format'
 import { logMacros, nextMealAt, sumMacros } from '../lib/logic/nutrition'
 import { adaptationPhase, targetRIR } from '../lib/logic/progression'
-import { weightRule } from '../lib/logic/weight'
+import { directionFor, weightRule } from '../lib/logic/weight'
 
 export function TodayPage() {
   const today = todayISO()
@@ -27,6 +28,7 @@ export function TodayPage() {
       </header>
 
       <div className="stack">
+        <InstallBanner />
         <WorkoutCard />
         <NutritionCard date={today} />
         <WaterCard date={today} />
@@ -49,7 +51,7 @@ function WorkoutCard() {
       <div className="card hero stack">
         <div className="card-title"><Dumbbell /> Treino em andamento</div>
         <div>
-          <h2 style={{ fontSize: 24, fontWeight: 760 }}>{q.open.template_name}</h2>
+          <h2 style={{ fontSize: 24, fontWeight: 650 }}>{q.open.template_name}</h2>
           <p className="muted small">Começou às {formatTime(q.open.started_at)}</p>
         </div>
         <Link to={`/treino/sessao/${q.open.id}`} className="btn btn-primary btn-lg btn-block">
@@ -98,7 +100,7 @@ function WorkoutCard() {
         {adaptation && !adaptation.started && <span className="badge accent">1º treino</span>}
       </div>
       <div>
-        <h2 style={{ fontSize: 26, fontWeight: 780, letterSpacing: '-0.02em' }}>{q.next.name}</h2>
+        <h2 style={{ fontSize: 26, fontWeight: 650, letterSpacing: '-0.02em' }}>{q.next.name}</h2>
         <p className="muted small">
           {q.next.template_exercises.length} exercícios · ~{estimateMinutes(q.next)} min · {adaptation ? `${targetRIR(adaptation)} reps sobrando` : ''}
         </p>
@@ -146,7 +148,7 @@ function NutritionCard({ date }: { date: string }) {
       <div className="row" style={{ gap: 16 }}>
         <Ring value={totals.kcal} max={profile.kcal_target} size={104} stroke={10}>
           <div>
-            <div className="num" style={{ fontSize: 20, fontWeight: 780 }}>{fmt0(totals.kcal)}</div>
+            <div className="num" style={{ fontSize: 20, fontWeight: 650 }}>{fmt0(totals.kcal)}</div>
             <div className="faint tiny">de {fmt0(profile.kcal_target)}</div>
           </div>
         </Ring>
@@ -181,7 +183,7 @@ function NutritionCard({ date }: { date: string }) {
                 <button
                   key={m.id}
                   className={`chip ${done ? '' : ''}`}
-                  style={done ? { borderColor: 'rgba(184,243,92,.35)', color: 'var(--accent)' } : undefined}
+                  style={done ? { background: 'var(--accent-soft)', color: 'var(--accent-strong)' } : undefined}
                   disabled={logMeal.isPending}
                   onClick={() =>
                     logMeal.mutate(
@@ -255,15 +257,14 @@ function WeightCard() {
   const last = list[list.length - 1]
   const isWeighDay = new Date().getDay() === profile.weigh_in_weekday
   const weighedRecently = last && daysBetween(last.measured_on, today) < 4
-  const rule = weightRule(list, profile.kcal_target, profile.kcal_target_updated_at)
+  const rule = weightRule(list, profile.kcal_target, profile.kcal_target_updated_at, directionFor(profile.goal), profile.sex === 'f' ? 1200 : 1500)
 
-  if (rule.kind === 'suggest_increase') {
+  if (rule.kind === 'suggest_change') {
     return (
       <Link to="/peso" className="callout warn">
         <Sparkles />
         <span className="grow">
-          <b>Hora de ajustar a dieta.</b> Seu peso variou {fmt1(rule.gainKg)} kg em 2 semanas (meta: +0,25 kg).
-          Sugestão: subir para <b>{fmt0(rule.suggestedKcal)} kcal</b>.
+          <b>Hora de ajustar a dieta:</b> {rule.reason}. Sugestão: <b>{fmt0(rule.suggestedKcal)} kcal</b>.
         </span>
         <ChevronRight size={18} />
       </Link>

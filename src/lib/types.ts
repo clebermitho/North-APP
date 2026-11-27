@@ -18,6 +18,9 @@ export interface Profile {
   adaptation_weeks: number
   weigh_in_weekday: number
   kcal_target_updated_at: string
+  goal: 'hipertrofia' | 'emagrecer' | 'recomposicao' | 'saude' | 'forca'
+  sex: 'm' | 'f' | null
+  birth_year: number | null
 }
 
 export interface Exercise {

@@ -7,7 +7,7 @@ import { LineChart } from '../components/LineChart'
 import { useToast } from '../components/Toast'
 import { WEEKDAYS, formatDayLabel, formatShortDate, todayISO } from '../lib/dates'
 import { fmt0, fmt1, fmt2 } from '../lib/format'
-import { MIN_GAIN_KG, weeklyRate, weightRule } from '../lib/logic/weight'
+import { directionFor, weeklyRate, weightRule, type WeightDirection } from '../lib/logic/weight'
 import type { BodyWeight } from '../lib/types'
 
 export function WeightPage() {
@@ -30,7 +30,8 @@ export function WeightPage() {
 
   if (!profile || weights.isLoading) return <div className="page"><Skeleton height={400} /></div>
 
-  const rule = weightRule(list, profile.kcal_target, profile.kcal_target_updated_at)
+  const direction = directionFor(profile.goal)
+  const rule = weightRule(list, profile.kcal_target, profile.kcal_target_updated_at, direction, profile.sex === 'f' ? 1200 : 1500)
   const rate = weeklyRate(list.slice(-6))
   const first = list[0]
   const points = list.slice(-26).map((w) => ({ x: formatShortDate(w.measured_on), y: w.weight_kg }))
@@ -52,11 +53,12 @@ export function WeightPage() {
       <div className="stack">
         <RuleCard
           rule={rule}
+          direction={direction}
           kcalTarget={profile.kcal_target}
           applying={updateProfile.isPending}
           onApply={(kcal) =>
             updateProfile.mutate(
-              { kcal_target: kcal, adjustmentReason: 'regra semanal: peso não subiu 0,25 kg em 2 semanas' },
+              { kcal_target: kcal, adjustmentReason: rule.kind === 'suggest_change' ? `regra de 2 semanas: ${rule.reason}` : 'regra de 2 semanas' },
               { onSuccess: () => toast(`Meta atualizada para ${fmt0(kcal)} kcal`), onError: (e) => toast(e.message, { error: true }) },
             )
           }
@@ -144,16 +146,20 @@ export function WeightPage() {
 }
 
 function RuleCard({
-  rule, kcalTarget, onApply, applying,
-}: { rule: ReturnType<typeof weightRule>; kcalTarget: number; onApply: (kcal: number) => void; applying: boolean }) {
+  rule, direction, kcalTarget, onApply, applying,
+}: { rule: ReturnType<typeof weightRule>; direction: WeightDirection; kcalTarget: number; onApply: (kcal: number) => void; applying: boolean }) {
+  const ruleText = {
+    ganho: 'Se o peso não subir pelo menos 0,25 kg, sugere +200 kcal na meta',
+    perda: 'Se o peso não cair pelo menos 0,4 kg, sugere −150 kcal (e o contrário se cair rápido demais)',
+    manter: 'Se o peso sair da faixa de ±1 kg, sugere um ajuste de 150 kcal',
+  }[direction]
   switch (rule.kind) {
     case 'no_data':
       return (
         <div className="callout info">
           <Hourglass />
           <span className="small">
-            A cada 2 semanas o app compara seu peso. Se não subir pelo menos {fmt2(MIN_GAIN_KG)} kg, sugere +200 kcal na meta
-            (hoje: <b>{fmt0(kcalTarget)} kcal</b>).
+            A cada 2 semanas o app compara seu peso. {ruleText} (hoje: <b>{fmt0(kcalTarget)} kcal</b>).
           </span>
         </div>
       )
@@ -175,14 +181,14 @@ function RuleCard({
           </span>
         </div>
       )
-    case 'suggest_increase':
+    case 'suggest_change':
       return (
         <div className="callout warn" style={{ flexDirection: 'column' }}>
           <div className="row" style={{ alignItems: 'flex-start' }}>
             <Sparkles />
             <span className="small">
-              Desde {formatShortDate(rule.from.measured_on)} seu peso variou <b>{signed(rule.gainKg)} kg</b> (meta: +{fmt2(MIN_GAIN_KG)} kg em 2 semanas).
-              Seu metabolismo pede mais comida: sugestão de <b>{fmt0(kcalTarget)} → {fmt0(rule.suggestedKcal)} kcal</b>.
+              Desde {formatShortDate(rule.from.measured_on)} seu peso variou <b>{signed(rule.gainKg)} kg</b>: {rule.reason}.
+              Sugestão: <b>{fmt0(kcalTarget)} → {fmt0(rule.suggestedKcal)} kcal</b>.
             </span>
           </div>
           <button className="btn btn-primary btn-block" onClick={() => onApply(rule.suggestedKcal)} disabled={applying}>
