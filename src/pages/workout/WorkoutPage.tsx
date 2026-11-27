@@ -29,6 +29,16 @@ export function WorkoutPage() {
             </Link>
           )}
 
+          {adaptation && !adaptation.started && (
+            <div className="callout accent">
+              <Dumbbell />
+              <span>
+                <b>O programa começa no seu primeiro treino.</b> A partir dele contam as {adaptation.totalWeeks} semanas de adaptação:
+                cargas leves e {targetRIR(adaptation)} reps sobrando.
+              </span>
+            </div>
+          )}
+
           {adaptation?.active && (
             <div className="callout warn">
               <Dumbbell />

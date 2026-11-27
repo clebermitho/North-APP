@@ -95,6 +95,7 @@ function WorkoutCard() {
       <div className="row-between">
         <div className="card-title"><Dumbbell /> Próximo da fila</div>
         {adaptation?.active && <span className="badge warn">Adaptação · sem. {adaptation.week}</span>}
+        {adaptation && !adaptation.started && <span className="badge accent">1º treino</span>}
       </div>
       <div>
         <h2 style={{ fontSize: 26, fontWeight: 780, letterSpacing: '-0.02em' }}>{q.next.name}</h2>

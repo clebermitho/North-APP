@@ -48,25 +48,36 @@ export function estimated1RM(weight: number, reps: number): number {
 }
 
 export interface AdaptationInfo {
+  /** O programa já começou (houve o primeiro treino). */
+  started: boolean
+  /** Está dentro da fase de adaptação agora. */
   active: boolean
   week: number
   totalWeeks: number
-  endsOn: string
+  endsOn: string | null
 }
 
-/** Fase de adaptação: primeiras N semanas desde o início do programa. */
-export function adaptationPhase(programStart: string, weeks: number, today: string): AdaptationInfo {
-  const endsOn = addDays(programStart, weeks * 7)
+/**
+ * Fase de adaptação: primeiras N semanas desde o início do programa.
+ * Sem data de início = programa ainda não começou (começa no primeiro treino).
+ */
+export function adaptationPhase(programStart: string | null, weeks: number, today: string): AdaptationInfo {
+  if (!programStart) {
+    return { started: false, active: false, week: 0, totalWeeks: weeks, endsOn: null }
+  }
   const elapsed = daysBetween(programStart, today)
   return {
+    started: true,
     active: weeks > 0 && elapsed >= 0 && elapsed < weeks * 7,
     week: Math.floor(Math.max(0, elapsed) / 7) + 1,
     totalWeeks: weeks,
-    endsOn,
+    endsOn: addDays(programStart, weeks * 7),
   }
 }
 
 /** Reps "sobrando" (RIR) recomendadas para o momento do programa. */
 export function targetRIR(adaptation: AdaptationInfo): string {
-  return adaptation.active ? '3' : '1–2'
+  // O primeiro treino já é da fase de adaptação
+  const inAdaptation = adaptation.active || (!adaptation.started && adaptation.totalWeeks > 0)
+  return inAdaptation ? '3' : '1–2'
 }

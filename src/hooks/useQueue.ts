@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useOpenSession, useRecentSessions, useStartWorkout, useTemplates, type TemplateWithExercises } from './useWorkout'
 import { nextTemplate, upcomingQueue } from '../lib/logic/queue'
 import { useToast } from '../components/Toast'
+import { useProfile, useUpdateProfile } from './useProfile'
+import { todayISO } from '../lib/dates'
 
 /** Estado da fila: próximo treino, último concluído e treino em andamento. */
 export function useQueue() {
@@ -30,13 +32,22 @@ export function useQueue() {
 /** Inicia um treino (ou retoma o que estiver aberto) e abre a tela da sessão. */
 export function useBeginWorkout() {
   const start = useStartWorkout()
+  const { data: profile } = useProfile()
+  const updateProfile = useUpdateProfile()
   const navigate = useNavigate()
   const toast = useToast()
   return {
     pending: start.isPending,
     begin: (templateId: string) =>
       start.mutate(templateId, {
-        onSuccess: (id) => navigate(`/treino/sessao/${id}`),
+        onSuccess: (id) => {
+          // Primeiro treino: é aqui que o programa (e a adaptação) começa a contar
+          if (profile && !profile.program_start_date) {
+            updateProfile.mutate({ program_start_date: todayISO() })
+            toast('Programa iniciado! Bom primeiro treino 💪')
+          }
+          navigate(`/treino/sessao/${id}`)
+        },
         onError: (e) => toast(`Erro ao iniciar: ${e.message}`, { error: true }),
       }),
   }

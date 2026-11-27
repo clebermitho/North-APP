@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Download, LogOut } from 'lucide-react'
+import { Download, LogOut, RotateCcw } from 'lucide-react'
 import { useProfile, useUpdateProfile } from '../hooks/useProfile'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
-import { Skeleton, Stepper } from '../components/ui'
+import { ConfirmSheet, Skeleton, Stepper } from '../components/ui'
 import { useToast } from '../components/Toast'
-import { WEEKDAYS } from '../lib/dates'
+import { WEEKDAYS, formatLongDate, todayISO } from '../lib/dates'
+import { adaptationPhase } from '../lib/logic/progression'
 import type { Profile } from '../lib/types'
 
-type Form = Pick<Profile, 'display_name' | 'kcal_target' | 'protein_target_g' | 'water_target_ml' | 'meal_interval_min' | 'program_start_date' | 'adaptation_weeks' | 'weigh_in_weekday'>
+type Form = Pick<Profile, 'display_name' | 'kcal_target' | 'protein_target_g' | 'water_target_ml' | 'meal_interval_min' | 'adaptation_weeks' | 'weigh_in_weekday'>
 
 export function SettingsPage() {
   const { session } = useAuth()
@@ -16,12 +17,13 @@ export function SettingsPage() {
   const update = useUpdateProfile()
   const toast = useToast()
   const [form, setForm] = useState<Form | null>(null)
+  const [confirmRestart, setConfirmRestart] = useState(false)
 
   useEffect(() => {
     if (profile) setForm({
       display_name: profile.display_name, kcal_target: profile.kcal_target, protein_target_g: profile.protein_target_g,
       water_target_ml: profile.water_target_ml, meal_interval_min: profile.meal_interval_min,
-      program_start_date: profile.program_start_date, adaptation_weeks: profile.adaptation_weeks, weigh_in_weekday: profile.weigh_in_weekday,
+      adaptation_weeks: profile.adaptation_weeks, weigh_in_weekday: profile.weigh_in_weekday,
     })
   }, [profile])
 
@@ -62,13 +64,13 @@ export function SettingsPage() {
 
         <p className="section-title">Programa</p>
         <div className="card stack">
-          <div className="grid-2">
-            <label className="field">
-              <span>Início do programa</span>
-              <input className="input" type="date" value={form.program_start_date} onChange={(e) => e.target.value && set('program_start_date', e.target.value)} />
-            </label>
-            <div className="field"><span>Semanas de adaptação</span><Stepper value={form.adaptation_weeks} onChange={(v) => set('adaptation_weeks', v)} min={0} max={12} ariaLabel="Semanas de adaptação" /></div>
-          </div>
+          <ProgramStart
+            start={profile.program_start_date}
+            weeks={profile.adaptation_weeks}
+            onChangeDate={(d) => update.mutate({ program_start_date: d }, { onSuccess: () => toast('Data de início atualizada') })}
+            onRestart={() => setConfirmRestart(true)}
+          />
+          <div className="field"><span>Semanas de adaptação</span><Stepper value={form.adaptation_weeks} onChange={(v) => set('adaptation_weeks', v)} min={0} max={12} ariaLabel="Semanas de adaptação" /></div>
           <label className="field">
             <span>Dia da pesagem</span>
             <select className="input" value={form.weigh_in_weekday} onChange={(e) => set('weigh_in_weekday', Number(e.target.value))}>
@@ -93,6 +95,45 @@ export function SettingsPage() {
         </div>
         <p className="faint tiny center">North · v{__APP_VERSION__}</p>
       </div>
+
+      <ConfirmSheet
+        open={confirmRestart}
+        onClose={() => setConfirmRestart(false)}
+        title="Recomeçar programa?"
+        message="A contagem volta para o início: o próximo treino que você começar será o dia 1, com as semanas de adaptação. Seu histórico de treinos continua salvo."
+        confirmLabel="Recomeçar"
+        onConfirm={() => update.mutate({ program_start_date: null }, { onSuccess: () => toast('Programa zerado. Começa no próximo treino.') })}
+      />
+    </div>
+  )
+}
+
+function ProgramStart({
+  start, weeks, onChangeDate, onRestart,
+}: { start: string | null; weeks: number; onChangeDate: (d: string) => void; onRestart: () => void }) {
+  if (!start) {
+    return (
+      <div className="callout accent">
+        <span className="small">
+          <b>Ainda não começou.</b> O programa começa automaticamente no seu primeiro treino
+          {weeks > 0 ? `, com ${weeks} semanas de adaptação` : ''}.
+        </span>
+      </div>
+    )
+  }
+  const a = adaptationPhase(start, weeks, todayISO())
+  return (
+    <div className="stack-sm">
+      <label className="field">
+        <span>Início do programa</span>
+        <input className="input" type="date" value={start} max={todayISO()} onChange={(e) => e.target.value && onChangeDate(e.target.value)} />
+        <span className="hint">
+          {a.active ? `Adaptação: semana ${a.week} de ${a.totalWeeks}` : `Começou em ${formatLongDate(start).toLowerCase()}`}
+        </span>
+      </label>
+      <button type="button" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={onRestart}>
+        <RotateCcw /> Recomeçar programa
+      </button>
     </div>
   )
 }

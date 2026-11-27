@@ -14,7 +14,7 @@ export interface Profile {
   protein_target_g: number
   water_target_ml: number
   meal_interval_min: number
-  program_start_date: string
+  program_start_date: string | null
   adaptation_weeks: number
   weigh_in_weekday: number
   kcal_target_updated_at: string

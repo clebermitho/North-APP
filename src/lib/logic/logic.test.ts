@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nextTemplate, upcomingQueue } from './queue'
-import { adaptationPhase, progression } from './progression'
+import { adaptationPhase, progression, targetRIR } from './progression'
 import { weightRule } from './weight'
 import { groupLogs, macrosFor, nextMealAt } from './nutrition'
 import { addDays, daysBetween } from '../dates'
@@ -59,6 +59,14 @@ describe('fase de adaptação', () => {
     expect(adaptationPhase('2026-11-01', 2, '2026-11-01')).toMatchObject({ active: true, week: 1 })
     expect(adaptationPhase('2026-11-01', 2, '2026-11-10')).toMatchObject({ active: true, week: 2 })
     expect(adaptationPhase('2026-11-01', 2, '2026-11-15').active).toBe(false)
+  })
+  it('não conta nada antes do primeiro treino', () => {
+    const a = adaptationPhase(null, 2, '2026-11-27')
+    expect(a).toMatchObject({ started: false, active: false, endsOn: null })
+    expect(targetRIR(a)).toBe('3')
+  })
+  it('depois da adaptação, 1–2 reps sobrando', () => {
+    expect(targetRIR(adaptationPhase('2026-11-01', 2, '2026-12-01'))).toBe('1–2')
   })
 })
 
